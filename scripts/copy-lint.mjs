@@ -80,13 +80,24 @@ function blank(chars, start, end) {
   }
 }
 
+// Matches known URL schemes immediately before a `:`, e.g. the `https:` in
+// `https://example.com`. Used to tell a URL's `//` apart from a real comment.
+const URL_SCHEME = /(?:https?|ftp|mailto|file|data|wss?):$/i
+
 /**
  * Blank out `//`, block, and HTML comments so their prose is not linted, while
  * keeping the string the same length so line and column numbers stay correct.
  *
- * A `//` preceded by `:` is a URL scheme, not a comment. Without that check,
- * `href="https://..."` would blank the remainder of its line and hide any copy
- * that follows it.
+ * A `//` is exempted from comment-stripping only when it is immediately
+ * preceded by a known URL scheme (see `URL_SCHEME`), not by any `:`. Without
+ * that check, `href="https://..."` would blank the remainder of its line and
+ * hide any copy that follows it — but gating on scheme rather than a bare `:`
+ * keeps a non-URL case like `case foo://this is a comment` correctly treated
+ * as a comment.
+ *
+ * Known limitation: this is not a parser. A `//` inside a non-URL string
+ * literal (e.g. `"see a//b for details"`) is still treated as a comment and
+ * blanks the rest of its line — a false negative, not a false positive.
  * @param {string} text
  */
 export function stripComments(text) {
@@ -94,7 +105,7 @@ export function stripComments(text) {
   let i = 0
   while (i < chars.length) {
     const two = chars[i] + (chars[i + 1] ?? '')
-    if (two === '//' && chars[i - 1] !== ':') {
+    if (two === '//' && !URL_SCHEME.test(text.slice(0, i))) {
       const end = text.indexOf('\n', i)
       blank(chars, i, end === -1 ? chars.length : end)
       i = end === -1 ? chars.length : end

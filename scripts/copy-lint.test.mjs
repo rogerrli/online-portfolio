@@ -140,11 +140,35 @@ test('stripComments does not treat a URL as a comment', () => {
   assert.equal(findings[0].id, 'delve')
 })
 
+test('stripComments only exempts real URL schemes from the // check', () => {
+  const urlSource = 'href="https://example.com" title="delve"'
+  const urlFindings = matchText(stripComments(urlSource))
+  assert.equal(urlFindings.length, 1, 'a genuine URL scheme should stay unblanked')
+  assert.equal(urlFindings[0].id, 'delve')
+
+  const caseSource = 'case foo://this delve is a comment'
+  assert.deepEqual(
+    matchText(stripComments(caseSource)),
+    [],
+    'a // not preceded by a URL scheme should still be treated as a comment',
+  )
+})
+
 test('positions survive comment stripping', () => {
   const source = '// a comment with an em dash —\nWe should delve here.'
   const [finding] = lintText(source)
   assert.equal(finding.line, 2)
   assert.equal(finding.id, 'delve')
+})
+
+test('findIgnoredLines returns 1-based line numbers carrying the marker', () => {
+  const source = [
+    'line one',
+    'line two // copy-lint-ignore',
+    'line three',
+    'line four // copy-lint-ignore',
+  ].join('\n')
+  assert.deepEqual(findIgnoredLines(source), new Set([2, 4]))
 })
 
 test('copy-lint-ignore suppresses findings on its line', () => {
