@@ -35,7 +35,8 @@ A person holding the rule in mind missed it. A string match would not have. That
 | Path | Purpose |
 |---|---|
 | `.claude/skills/rogers-copy/SKILL.md` | Voice spec, drafting and revising guidance, sync rules |
-| `scripts/copy-lint.mjs` | Deterministic ban checker |
+| `scripts/copy-lint.mjs` | Deterministic ban checker, matching logic only |
+| `scripts/copy-lint.config.mjs` | The ban list: groups, terms, severities, anchors |
 | `scripts/copy-lint.test.mjs` | Fixture test, run under `node --test` |
 | `package.json` | Adds `"lint:copy": "node scripts/copy-lint.mjs"` |
 | `.github/workflows/ci.yml` | Adds a copy-lint step in warn mode |
@@ -70,15 +71,56 @@ Site copy is first person: "I started in bioengineering research, moved into sof
 
 ### Banned, enforced by lint
 
-| Group | Terms |
-|---|---|
-| Punctuation | `—`, `&mdash;` (see title separators below) |
-| Contrast construction | not just, not merely, isn't just |
-| Vocabulary | delve, leverage, robust, seamless, streamline, utilize, comprehensive, holistic, realm, landscape, testament, synergy, paradigm, pivotal, myriad, plethora, elevate, unlock, empower, foster, groundbreaking, transformative, ensure, certainly |
-| Resume-speak | responsible for, utilized, spearheaded, passionate about, proven track record |
-| Hook openers | in today's, it's important to note, whether you're |
-| Wrap-up tags | in conclusion, ultimately, at the end of the day |
-| Formal transitions | furthermore, moreover, additionally |
+Two severities. `error` terms are never right in this voice. `warn` terms are usually wrong but have legitimate uses, so they surface without blocking. After the fail-mode flip in step 3, only `error` findings fail the build.
+
+The split exists because a flat list treats `delve` and `ensure` as equivalent, and they are not. Nobody writes `delve` by accident. `ensure` is an ordinary word that an earlier draft of this very document nearly used. A list that cries wolf gets ignored, and an ignored lint is worse than no lint because it looks like coverage.
+
+#### Matching semantics
+
+- Case-insensitive.
+- Whole word, on word boundaries.
+- Some patterns match only at the start of a sentence, marked in the Anchor column. `Ultimately,` opening a sentence is the tell. "ultimately" mid-clause is just a word.
+
+#### Conjugations
+
+Terms are stored as a stem plus an enumerated alternation of the forms that word actually has, one regex per term:
+
+```js
+{ pattern: /\bdelv(e|es|ing|ed)\b/i,        group: 'vocabulary', severity: 'error' }
+{ pattern: /\bempower(|s|ing|ed|ment)\b/i,  group: 'vocabulary', severity: 'error' }
+{ pattern: /\belevat(e|es|ing|ed)\b/i,      group: 'context',    severity: 'warn'  }
+```
+
+Two approaches were rejected. Listing every form as its own string is roughly a hundred hand-maintained entries where a forgotten form is a silent hole. Wildcard suffixing (`/\bdelv\w*\b/`) is worse: `elevat\w*` swallows **elevation** and **elevator**, and `foster\w*` catches a surname. **No pattern in the config may use `\w*` or an equivalent open suffix.** The enumerated form catches *elevate, elevates, elevating, elevated* and deliberately misses *elevation* and *elevator*, which is a distinction a wildcard cannot express and a reader can verify at a glance.
+
+Only the forms a word genuinely has:
+
+- Verbs take the full set: `delve`, `utilize`, `elevate`, `streamline`, `leverage`, `ensure`, `foster`, `unlock`, `empower`, `spearhead`.
+- Nouns take a plural only: `realm`, `myriad`, `plethora`, `paradigm`, `testament`, `landscape`.
+- Adjectives usually take nothing: `groundbreaking`, `transformative`, `pivotal`, `seamless`, `comprehensive`, `holistic`.
+
+Some conjugations shift a term from tell to legitimate usage. `leveraged` is a finance term, `utilization` is ordinary in a systems context. Both sit in tiers that surface rather than block.
+
+#### Severity: error
+
+| Group | Terms | Anchor |
+|---|---|---|
+| Punctuation | `—`, `&mdash;` | anywhere, titles included |
+| Contrast construction | not just, not merely, isn't just | anywhere |
+| Vocabulary | delve, utilize, synergy, paradigm, testament, realm, myriad, plethora, groundbreaking, transformative, holistic, pivotal, unlock, empower | anywhere |
+| Resume-speak | responsible for, spearheaded, passionate about, proven track record | anywhere |
+| Hook openers | in today's, it's important to note, whether you're | sentence start |
+| Wrap-up tags | in conclusion, at the end of the day | anywhere |
+| Wrap-up tags | ultimately | sentence start |
+| Formal transitions | furthermore, moreover, additionally | sentence start |
+
+#### Severity: warn
+
+| Group | Terms | Anchor |
+|---|---|---|
+| Context-dependent | ensure, robust, landscape, seamless, comprehensive, certainly, foster, elevate, streamline, leverage | anywhere |
+
+Each of these has a legitimate use in a technical context. `robust` describes systems, `landscape` is a CSS value, `ensure` is ordinary English. They are flagged because they are also the most common AI vocabulary, and seeing them prompts a second look rather than a rewrite.
 
 #### Title separators
 
@@ -144,7 +186,9 @@ This is cheap and adds no parser dependency. Known limitation: a banned single w
 
 ### Output
 
-Report each violation as `path:line:col`, the matched term, and its group. Exit 0 in warn mode regardless of findings; exit 1 in fail mode when any violation is found.
+Report each violation as `path:line:col`, the matched term, its group, and its severity.
+
+Exit 0 in warn mode regardless of findings. In fail mode, exit 1 if any `error` finding exists; `warn` findings are printed but never affect the exit code.
 
 ### Mode
 
@@ -154,10 +198,15 @@ Warn mode initially. Measured against `origin/main` at the time of writing, the 
 
 `scripts/copy-lint.test.mjs`, run under `node --test`, with no new dependency:
 
-1. A fixture string containing one violation from each of the seven groups. Assert all seven are caught, with correct group attribution.
-2. A clean fixture string in Roger's actual voice. Assert zero findings.
+1. A fixture containing one violation from each group. Assert all are caught, with correct group **and severity** attribution.
+2. A clean fixture in Roger's actual voice. Assert zero findings.
 3. A fixture with a banned term inside a `//` comment. Assert it is not reported.
 4. A fixture with a banned term followed by `copy-lint-ignore`. Assert it is not reported.
+5. Conjugations, positive: `delving`, `empowerment`, `elevated`, `spearheading` are all caught.
+6. Conjugations, negative: `elevation`, `elevator`, and `delvers` are **not** caught. This is the test that would fail if someone "simplifies" a pattern to a wildcard.
+7. Anchoring: `Ultimately, the build passed.` is caught; `it ultimately passed` is not.
+8. Severity and exit code: a fixture containing only `warn` terms exits 0 even in fail mode.
+9. Config integrity: assert no pattern in `copy-lint.config.mjs` contains `\w*`, `.*`, or an equivalent open suffix. The no-wildcard rule is load-bearing enough to test rather than document.
 
 The skill itself gets no automated test. It is validated by use; the retrofit in #84 is its first real exercise.
 
@@ -185,3 +234,7 @@ Step 1 touches no file that #84 modifies, so the two can proceed in parallel.
 | Lint severity | Warn first, fail after retrofit | Avoids red CI on pre-existing violations |
 | Write access | Skill edits directly, PR is the review gate | Matches existing workflow |
 | Location | In-repo, not personal | Version-controls alongside the copy it governs |
+| Ban list severity | Two tiers, error and warn | Roughly six terms are context-dependent; a list that cries wolf gets ignored |
+| Matching | Case-insensitive, word-boundary, enumerated conjugations | Deterministic and readable; wildcards cannot distinguish *elevate* from *elevation* |
+| Transition words | Anchored to sentence start | `Ultimately,` is the tell; "ultimately" mid-clause is a word |
+| List location | `scripts/copy-lint.config.mjs` | Skill and lint read one source, so the two cannot drift |
