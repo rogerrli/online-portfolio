@@ -38,7 +38,7 @@
 
 ---
 
-### Task 1: Config and core matcher
+### Task 1: Config, core matcher, and sentence-start anchoring
 
 **Files:**
 - Create: `scripts/copy-lint.config.mjs`
@@ -52,6 +52,9 @@
   - `AP` — string, regex source for an apostrophe character class.
   - `RULES` — array of `{ id: string, pattern: string, group: string, severity: 'error'|'warn', anchor?: 'sentence-start' }`.
   - `matchText(text: string) => Finding[]` where `Finding = { line: number, col: number, text: string, id: string, group: string, severity: 'error'|'warn' }`. `line` and `col` are 1-based.
+  - `isSentenceStart(text: string, index: number) => boolean`, exported for testing.
+
+Terms like `Ultimately,` and `Furthermore,` are only tells at the start of a sentence. Mid-clause they are ordinary words, and flagging them would train the reader to ignore the lint. The config carries `anchor: 'sentence-start'` on those rules and the matcher honours it, so no rule ships with a field nothing reads.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -149,6 +152,27 @@ test('every rule has the required shape', () => {
     ids.add(rule.id)
     assert.doesNotThrow(() => new RegExp(rule.pattern, 'gi'), `rule "${rule.id}" is not valid regex`)
   }
+})
+
+test('anchored terms match at the start of a sentence', () => {
+  assert.equal(matchText('Ultimately, the build passed.').length, 1)
+  assert.equal(matchText('It worked. Furthermore, it was fast.').length, 1)
+  assert.equal(matchText('First line.\nMoreover, a second.').length, 1)
+})
+
+test('anchored terms do not match mid-sentence', () => {
+  assert.deepEqual(matchText('The build ultimately passed.'), [])
+  assert.deepEqual(matchText('We shipped it and additionally tested it.'), [])
+})
+
+test('anchored terms match after JSX and quoting punctuation', () => {
+  assert.equal(matchText('<p>Ultimately, it shipped.</p>').length, 1)
+  assert.equal(matchText("description: 'Ultimately, it shipped.',").length, 1)
+})
+
+test('unanchored terms still match anywhere', () => {
+  assert.equal(matchText('We should delve deeper.').length, 1)
+  assert.equal(matchText('So, in conclusion, we shipped.').length, 1)
 })
 ```
 
@@ -274,6 +298,20 @@ function positionAt(text, index) {
 }
 
 /**
+ * True when nothing but an opener precedes `index`. Openers cover sentence
+ * terminators plus the JSX tag ends, quotes, and braces that begin a string
+ * literal or expression, which is where nearly all of this repo's prose lives.
+ * @param {string} text
+ * @param {number} index
+ */
+export function isSentenceStart(text, index) {
+  let i = index - 1
+  while (i >= 0 && /\s/.test(text[i])) i -= 1
+  if (i < 0) return true
+  return '.!?>{}([`"\'\u2018\u2019\u201c\u201d'.includes(text[i])
+}
+
+/**
  * @param {string} text
  * @returns {{ line: number, col: number, text: string, id: string, group: string, severity: 'error'|'warn' }[]}
  */
@@ -285,6 +323,9 @@ export function matchText(text) {
     while ((match = rule.regex.exec(text)) !== null) {
       if (match[0] === '') {
         rule.regex.lastIndex += 1
+        continue
+      }
+      if (rule.anchor === 'sentence-start' && !isSentenceStart(text, match.index)) {
         continue
       }
       const { line, col } = positionAt(text, match.index)
@@ -313,7 +354,7 @@ In `package.json`, inside `"scripts"`, add this entry directly after the `"lint"
 - [ ] **Step 6: Run the tests**
 
 Run: `npm test`
-Expected: all ten tests PASS. If `does not catch words that merely share a stem` fails, a pattern has an open suffix — fix the pattern, not the test.
+Expected: all fourteen tests PASS. If `does not catch words that merely share a stem` fails, a pattern has an open suffix — fix the pattern, not the test.
 
 - [ ] **Step 7: Verify oxlint is clean**
 
@@ -325,7 +366,7 @@ Expected: no new findings under `scripts/`.
 ```bash
 git add scripts/copy-lint.config.mjs scripts/copy-lint.mjs scripts/copy-lint.test.mjs package.json
 git commit -F - <<'MSG'
-Add the copy lint ban list and core matcher
+Add the copy lint ban list, matcher, and anchoring
 
 The list lives in copy-lint.config.mjs as data so the skill and the lint read
 one source instead of two prose copies that drift apart.
@@ -338,104 +379,10 @@ keeps the false positive rate low enough to trust.
 Apostrophes match `'`, the curly form, and `&rsquo;`, because this repo writes
 them as entities inside JSX.
 
-Refs #91
-
-Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
-MSG
-```
-
----
-
-### Task 2: Sentence-start anchoring
-
-Terms like `Ultimately,` and `Furthermore,` are only tells at the start of a sentence. Mid-clause they are ordinary words, and flagging them would train the reader to ignore the lint.
-
-**Files:**
-- Modify: `scripts/copy-lint.mjs` (add `isSentenceStart`, filter inside `matchText`)
-- Modify: `scripts/copy-lint.test.mjs` (append tests)
-
-**Interfaces:**
-- Consumes: `matchText` and `RULES` from Task 1.
-- Produces: `isSentenceStart(text: string, index: number) => boolean`, exported for testing. `matchText` keeps its Task 1 signature.
-
-- [ ] **Step 1: Write the failing tests**
-
-Append to `scripts/copy-lint.test.mjs`:
-
-```js
-test('anchored terms match at the start of a sentence', () => {
-  assert.equal(matchText('Ultimately, the build passed.').length, 1)
-  assert.equal(matchText('It worked. Furthermore, it was fast.').length, 1)
-  assert.equal(matchText('First line.\nMoreover, a second.').length, 1)
-})
-
-test('anchored terms do not match mid-sentence', () => {
-  assert.deepEqual(matchText('The build ultimately passed.'), [])
-  assert.deepEqual(matchText('We shipped it and additionally tested it.'), [])
-})
-
-test('anchored terms match after JSX and quoting punctuation', () => {
-  assert.equal(matchText('<p>Ultimately, it shipped.</p>').length, 1)
-  assert.equal(matchText("description: 'Ultimately, it shipped.',").length, 1)
-})
-
-test('unanchored terms still match anywhere', () => {
-  assert.equal(matchText('We should delve deeper.').length, 1)
-  assert.equal(matchText('So, in conclusion, we shipped.').length, 1)
-})
-```
-
-- [ ] **Step 2: Run the tests to verify they fail**
-
-Run: `npm test`
-Expected: FAIL. `anchored terms do not match mid-sentence` reports 1 finding where 0 were expected, because anchors are not honoured yet.
-
-- [ ] **Step 3: Implement anchoring**
-
-In `scripts/copy-lint.mjs`, add this function directly below `positionAt`:
-
-```js
-/**
- * True when nothing but an opener precedes `index`. Openers cover sentence
- * terminators plus the JSX tag ends, quotes, and braces that begin a string
- * literal or expression, which is where nearly all of this repo's prose lives.
- * @param {string} text
- * @param {number} index
- */
-export function isSentenceStart(text, index) {
-  let i = index - 1
-  while (i >= 0 && /\s/.test(text[i])) i -= 1
-  if (i < 0) return true
-  return '.!?>{}([`"\'‘’“”'.includes(text[i])
-}
-```
-
-Then inside `matchText`, add this guard immediately after the empty-match check and before the `positionAt` call:
-
-```js
-      if (rule.anchor === 'sentence-start' && !isSentenceStart(text, match.index)) {
-        continue
-      }
-```
-
-- [ ] **Step 4: Run the tests**
-
-Run: `npm test`
-Expected: all fourteen tests PASS.
-
-- [ ] **Step 5: Commit**
-
-```bash
-git add scripts/copy-lint.mjs scripts/copy-lint.test.mjs
-git commit -F - <<'MSG'
-Anchor transition words to the start of a sentence
-
-"Ultimately," opening a sentence is the tell. "ultimately" mid-clause is an
-ordinary word, and flagging it would train the reader to ignore the lint.
-
-The opener set includes `>`, quotes, and braces so the anchor still fires on copy
-embedded in JSX and in string literals, which is where nearly all of this repo's
-prose actually lives.
+Transition words anchor to the start of a sentence. "Ultimately," opening a
+sentence is the tell; "ultimately" mid-clause is an ordinary word. The opener set
+includes `>`, quotes, and braces so the anchor still fires on copy embedded in
+JSX and in string literals, which is where nearly all of this repo's prose lives.
 
 Refs #91
 
@@ -445,7 +392,7 @@ MSG
 
 ---
 
-### Task 3: Comment stripping and the inline ignore
+### Task 2: Comment stripping and the inline ignore
 
 Code comments in this repo are prose that trips nearly every rule. The `ROLE_TITLES` comment in `src/App.tsx` alone contains three em dashes. Strip comments before matching, and give copy an escape hatch for legitimate hits.
 
@@ -460,7 +407,7 @@ Two ordering details matter. Comments are **blanked, not deleted**, so every lin
 - Produces:
   - `stripComments(text: string) => string` — same length as the input, comment bodies replaced with spaces, newlines preserved.
   - `findIgnoredLines(text: string) => Set<number>` — 1-based line numbers carrying `copy-lint-ignore`.
-  - `lintText(text: string) => Finding[]` — the composed pipeline. This is what Task 4 calls.
+  - `lintText(text: string) => Finding[]` — the composed pipeline. This is what Task 3 calls.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -634,7 +581,7 @@ MSG
 
 ---
 
-### Task 4: File walking, reporting, and exit codes
+### Task 3: File walking, reporting, and exit codes
 
 Turn the library into a runnable tool.
 
@@ -644,7 +591,7 @@ Turn the library into a runnable tool.
 - Modify: `package.json` (add `lint:copy`)
 
 **Interfaces:**
-- Consumes: `lintText` from Task 3.
+- Consumes: `lintText` from Task 2.
 - Produces:
   - `SCOPE` — array of glob strings.
   - `lintPaths(patterns: string[]) => { file: string, findings: Finding[] }[]`.
@@ -821,7 +768,7 @@ Expected: all twenty-six tests PASS.
 Run: `npm run lint:copy`
 Expected: exit code 0, and a report listing roughly 14 em dash findings across `index.html`, `public/llms.txt`, `src/components/ProjectsSection.tsx`, `src/components/BeyondWorkSection.tsx`, and `src/components/WorkingWithAiSection.tsx`, plus two `not-just` findings in `WorkingWithAiSection.tsx`. The final line must read `copy-lint (warn mode): N error, M warn`.
 
-Sanity check the output: **no finding may point at a line that is only a code comment.** If one does, comment stripping has a bug — fix Task 3's implementation rather than adding an ignore marker.
+Sanity check the output: **no finding may point at a line that is only a code comment.** If one does, comment stripping has a bug — fix Task 2's implementation rather than adding an ignore marker.
 
 Confirm the exit code with `echo $?` immediately afterwards. It must be 0.
 
@@ -859,13 +806,13 @@ MSG
 
 ---
 
-### Task 5: Wire into CI
+### Task 4: Wire into CI
 
 **Files:**
 - Modify: `.github/workflows/ci.yml`
 
 **Interfaces:**
-- Consumes: the `test` and `lint:copy` scripts from Tasks 1 and 4.
+- Consumes: the `test` and `lint:copy` scripts from Tasks 1 and 3.
 - Produces: nothing other tasks depend on.
 
 - [ ] **Step 1: Add the steps**
@@ -933,7 +880,7 @@ MSG
 
 ---
 
-### Task 6: Write the skill
+### Task 5: Write the skill
 
 The skill carries what a string match cannot settle. It must not restate the term list; it points at the config so the two cannot drift.
 
@@ -951,7 +898,7 @@ Create `.claude/skills/rogers-copy/SKILL.md` with this exact content:
 ````markdown
 ---
 name: rogers-copy
-description: Draft or revise copy for Roger's portfolio site and resume, and keep the two consistent. Use when writing or editing any visitor-facing text in this repo — section prose, project blurbs, experience descriptions, hero lines, microcopy, or resume entries in public/resume.json.
+description: Draft or revise copy for Roger's portfolio site and resume, and keep the two consistent. Use when writing or editing any visitor-facing text in this repo: section prose, project blurbs, experience descriptions, hero lines, microcopy, or resume entries in public/resume.json.
 ---
 
 # Roger's copy
@@ -973,7 +920,7 @@ This is deliberate, not an inconsistency. Do not normalize one to the other.
 
 - **Specific over adjectival.** Use the number when one exists: "three teams", "about a dozen integrations". Never "several", "numerous", "multiple".
 - **Verb-led and outcome-first.** What was done and what changed, not what was assigned.
-- **Punctuate actively.** Commas, semicolons, and parentheses where the sentence wants them. Do not chain clauses with "and" — sparse punctuation reads as machine-written more reliably than em dashes do.
+- **Punctuate actively.** Commas, semicolons, and parentheses where the sentence wants them. Do not chain clauses with "and". Sparse punctuation reads as machine-written more reliably than em dashes do.
 - **Vary sentence length.** At least one short declarative per paragraph. "The engineering was the easy part."
 - **Details only Roger would know.** Advising Amazon on their Ads API. The Final Fantasy X campaign. Leaving product management over meetings. A generic claim is worth less than one specific fact.
 - **End on a concrete detail**, never a summarizing line.
@@ -1003,7 +950,7 @@ The same role appears in both `src/App.tsx` (the `EXPERIENCE` array) and
 - Any quantity ("three teams", "about a dozen")
 - Any technology claimed
 
-Wording, length, and emphasis may differ freely — the resume line is usually
+Wording, length, and emphasis may differ freely. The resume line is usually
 tighter. When you edit one, check the other.
 
 **Report mismatches, do not silently reconcile them.** You cannot tell which
@@ -1028,8 +975,8 @@ Confirm it exits cleanly. An unverified resume edit is not finished.
 npm run lint:copy
 ```
 
-It runs in warn mode, so it reports without failing. Read the output anyway —
-a finding on a line you just wrote is a finding you introduced.
+It runs in warn mode, so it reports without failing. Read the output anyway. A
+finding on a line you just wrote is a finding you introduced.
 
 If a flagged term is genuinely right in context, append `copy-lint-ignore` to
 that line and say why in the PR description. Prefer rewriting.
