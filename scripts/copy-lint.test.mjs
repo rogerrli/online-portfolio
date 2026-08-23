@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
 import { RULES } from './copy-lint.config.mjs'
-import { matchText } from './copy-lint.mjs'
+import { matchText, stripComments, findIgnoredLines, lintText } from './copy-lint.mjs'
 
 test('catches one violation from each error group', () => {
   const findings = matchText(
@@ -110,4 +110,58 @@ test('anchored terms match after JSX and quoting punctuation', () => {
 test('unanchored terms still match anywhere', () => {
   assert.equal(matchText('We should delve deeper.').length, 1)
   assert.equal(matchText('So, in conclusion, we shipped.').length, 1)
+})
+
+test('stripComments blanks line comments but preserves length', () => {
+  const source = 'const a = 1 // delve into the realm\nconst b = 2'
+  const stripped = stripComments(source)
+  assert.equal(stripped.length, source.length)
+  assert.equal(stripped.split('\n').length, 2)
+  assert.deepEqual(matchText(stripped), [])
+})
+
+test('stripComments blanks block and JSX comments', () => {
+  const source = 'a\n/* delve\n   into the realm */\nb'
+  const stripped = stripComments(source)
+  assert.equal(stripped.length, source.length)
+  assert.equal(stripped.split('\n').length, 4)
+  assert.deepEqual(matchText(stripped), [])
+})
+
+test('stripComments blanks HTML comments', () => {
+  const source = '<!-- delve into the realm -->\n<p>ok</p>'
+  assert.deepEqual(matchText(stripComments(source)), [])
+})
+
+test('stripComments does not treat a URL as a comment', () => {
+  const source = 'href="https://example.com" title="delve"'
+  const findings = matchText(stripComments(source))
+  assert.equal(findings.length, 1, 'the URL swallowed the rest of the line')
+  assert.equal(findings[0].id, 'delve')
+})
+
+test('positions survive comment stripping', () => {
+  const source = '// a comment with an em dash —\nWe should delve here.'
+  const [finding] = lintText(source)
+  assert.equal(finding.line, 2)
+  assert.equal(finding.id, 'delve')
+})
+
+test('copy-lint-ignore suppresses findings on its line', () => {
+  const source = 'The landscape orientation is fine. // copy-lint-ignore\nBut delve is not.'
+  const findings = lintText(source)
+  assert.equal(findings.length, 1)
+  assert.equal(findings[0].id, 'delve')
+})
+
+test('lintText composes stripping, ignores, and matching', () => {
+  const source = [
+    '// delve in a comment is ignored',
+    'const title = "VidMob — integration platform"',
+    'const ok = "an ordinary line"',
+  ].join('\n')
+  const findings = lintText(source)
+  assert.equal(findings.length, 1)
+  assert.equal(findings[0].id, 'em-dash')
+  assert.equal(findings[0].line, 2)
 })

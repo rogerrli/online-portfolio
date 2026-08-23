@@ -66,3 +66,73 @@ export function matchText(text) {
   }
   return findings.sort((a, b) => a.line - b.line || a.col - b.col)
 }
+
+/**
+ * Overwrite `chars[start..end)` with spaces, leaving newlines alone so line
+ * numbers survive.
+ * @param {string[]} chars
+ * @param {number} start
+ * @param {number} end
+ */
+function blank(chars, start, end) {
+  for (let i = start; i < end && i < chars.length; i += 1) {
+    if (chars[i] !== '\n') chars[i] = ' '
+  }
+}
+
+/**
+ * Blank out `//`, block, and HTML comments so their prose is not linted, while
+ * keeping the string the same length so line and column numbers stay correct.
+ *
+ * A `//` preceded by `:` is a URL scheme, not a comment. Without that check,
+ * `href="https://..."` would blank the remainder of its line and hide any copy
+ * that follows it.
+ * @param {string} text
+ */
+export function stripComments(text) {
+  const chars = [...text]
+  let i = 0
+  while (i < chars.length) {
+    const two = chars[i] + (chars[i + 1] ?? '')
+    if (two === '//' && chars[i - 1] !== ':') {
+      const end = text.indexOf('\n', i)
+      blank(chars, i, end === -1 ? chars.length : end)
+      i = end === -1 ? chars.length : end
+    } else if (two === '/*') {
+      const end = text.indexOf('*/', i + 2)
+      const stop = end === -1 ? chars.length : end + 2
+      blank(chars, i, stop)
+      i = stop
+    } else if (text.startsWith('<!--', i)) {
+      const end = text.indexOf('-->', i + 4)
+      const stop = end === -1 ? chars.length : end + 3
+      blank(chars, i, stop)
+      i = stop
+    } else {
+      i += 1
+    }
+  }
+  return chars.join('')
+}
+
+/**
+ * 1-based line numbers carrying an inline `copy-lint-ignore`. Collected from the
+ * raw source, before stripping, because the marker usually sits in a comment.
+ * @param {string} text
+ */
+export function findIgnoredLines(text) {
+  const ignored = new Set()
+  text.split('\n').forEach((line, index) => {
+    if (line.includes('copy-lint-ignore')) ignored.add(index + 1)
+  })
+  return ignored
+}
+
+/**
+ * The full pipeline for one file's contents.
+ * @param {string} text
+ */
+export function lintText(text) {
+  const ignored = findIgnoredLines(text)
+  return matchText(stripComments(text)).filter((finding) => !ignored.has(finding.line))
+}
