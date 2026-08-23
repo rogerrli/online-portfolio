@@ -11,6 +11,29 @@
 **Spec:** `docs/superpowers/specs/2026-08-17-copy-voice-skill-design.md`
 **Issue:** [#91](https://github.com/rogerrli/online-portfolio/issues/91)
 
+## Execution status (paused 2026-08-17)
+
+Executed with subagent-driven development. Resume at Task 3's verification steps.
+
+| Task | State | Commits |
+|---|---|---|
+| 1. Config, matcher, anchoring | Complete, reviewed clean | `ebcf756` |
+| 2. Comment stripping, ignore hatch | Complete, reviewed clean after 2 fix rounds | `c7c9280`, `a334f25`, `52d7bbb` |
+| 3. File walking, reporting, exit codes | **Committed but NOT verified or reviewed** | `a11f99d` |
+| 4. Wire into CI | Not started | — |
+| 5. Write the skill | Not started | — |
+
+**Task 3 needs care on resume.** Its implementer was interrupted after committing and never wrote a report, so none of its verification steps are known to have run. Before reviewing it, re-run Steps 5 through 8 from scratch: `npm test`, `npm run lint:copy` (confirm exit 0 and that no finding points at a line that is only a code comment), `node scripts/copy-lint.mjs --fail` (confirm exit 1), and `npm run lint`. Treat its passing state as unproven until then.
+
+Deferred minor findings, for the final review to triage:
+
+- Task 1: an unreachable empty-match guard in `matchText`, plan-mandated defensive code.
+- Task 2: `//` inside a non-URL string literal still blanks the rest of its line, a documented false negative of the no-parser approach.
+
+Two review findings were fixed rather than deferred, both traceable to errors in this plan rather than to the implementers: the `//` URL exemption was gated on any colon (so `case foo://comment` was wrongly exempted), and the replacement scheme regex initially lacked a left boundary (so `nothttps://` still bypassed it).
+
+---
+
 ## Global Constraints
 
 - **Node 24, ESM only.** The repo is `"type": "module"`. Use `import`, never `require`. CI pins `node-version: 24`.
