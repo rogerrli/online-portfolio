@@ -154,6 +154,36 @@ test('stripComments only exempts real URL schemes from the // check', () => {
   )
 })
 
+test('stripComments requires the URL scheme to start at a word boundary', () => {
+  const embeddedHttps = 'nothttps://this delve is a comment'
+  assert.deepEqual(
+    matchText(stripComments(embeddedHttps)),
+    [],
+    'a scheme name embedded at the end of a longer word is not a real URL scheme',
+  )
+
+  const embeddedFile = 'abcfile://this delve is a comment too'
+  assert.deepEqual(
+    matchText(stripComments(embeddedFile)),
+    [],
+    'abcfile: is not the file: scheme, so this // must still be blanked as a comment',
+  )
+
+  const leadingUrl = 'https://example.com/delve'
+  assert.equal(
+    matchText(stripComments(leadingUrl)).length,
+    1,
+    'a URL scheme at the very start of the text must still be exempt',
+  )
+
+  const spacedUrl = ' https://example.com/delve'
+  assert.equal(
+    matchText(stripComments(spacedUrl)).length,
+    1,
+    'a URL scheme preceded by whitespace must still be exempt',
+  )
+})
+
 test('positions survive comment stripping', () => {
   const source = '// a comment with an em dash —\nWe should delve here.'
   const [finding] = lintText(source)

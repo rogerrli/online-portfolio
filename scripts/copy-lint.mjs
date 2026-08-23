@@ -82,7 +82,12 @@ function blank(chars, start, end) {
 
 // Matches known URL schemes immediately before a `:`, e.g. the `https:` in
 // `https://example.com`. Used to tell a URL's `//` apart from a real comment.
-const URL_SCHEME = /(?:https?|ftp|mailto|file|data|wss?):$/i
+// The `(?:^|[^A-Za-z0-9+.-])` left boundary is required: URL scheme
+// characters are `[a-z][a-z0-9+.-]*`, so without a boundary this regex would
+// also match a scheme name embedded at the end of a longer word or identifier
+// — e.g. `nothttps:` or `abcfile:` — and wrongly exempt a real comment like
+// `nothttps://this is a comment` from being blanked.
+const URL_SCHEME = /(?:^|[^A-Za-z0-9+.-])(?:https?|ftp|mailto|file|data|wss?):$/i
 
 /**
  * Blank out `//`, block, and HTML comments so their prose is not linted, while
