@@ -2,7 +2,16 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
 import { RULES } from './copy-lint.config.mjs'
-import { matchText, stripComments, findIgnoredLines, lintText } from './copy-lint.mjs'
+import {
+  matchText,
+  stripComments,
+  findIgnoredLines,
+  lintText,
+  SCOPE,
+  formatFinding,
+  lintPaths,
+  exitCodeFor,
+} from './copy-lint.mjs'
 
 test('catches one violation from each error group', () => {
   const findings = matchText(
@@ -218,4 +227,47 @@ test('lintText composes stripping, ignores, and matching', () => {
   assert.equal(findings.length, 1)
   assert.equal(findings[0].id, 'em-dash')
   assert.equal(findings[0].line, 2)
+})
+
+test('scope covers the visitor-facing files and nothing else', () => {
+  assert.deepEqual(SCOPE, [
+    'src/App.tsx',
+    'src/components/**/*.tsx',
+    'public/llms.txt',
+    'public/resume.json',
+    'index.html',
+  ])
+  assert.ok(!SCOPE.some((p) => p.startsWith('docs/')), 'internal docs are out of scope')
+})
+
+test('formatFinding renders path, position, severity, group, and text', () => {
+  const line = formatFinding('src/App.tsx', {
+    line: 12,
+    col: 5,
+    text: 'delve',
+    id: 'delve',
+    group: 'vocabulary',
+    severity: 'error',
+  })
+  assert.match(line, /src\/App\.tsx:12:5/)
+  assert.match(line, /error/)
+  assert.match(line, /vocabulary/)
+  assert.match(line, /delve/)
+})
+
+test('lintPaths reads real files and returns per-file findings', () => {
+  const results = lintPaths(['public/llms.txt'])
+  assert.equal(results.length, 1)
+  assert.equal(results[0].file, 'public/llms.txt')
+  assert.ok(Array.isArray(results[0].findings))
+})
+
+test('lintPaths skips patterns that match nothing', () => {
+  assert.deepEqual(lintPaths(['does/not/exist/*.tsx']), [])
+})
+
+test('warn-only findings never fail the build, even in fail mode', () => {
+  assert.equal(exitCodeFor({ errors: 0, warnings: 3 }, true), 0)
+  assert.equal(exitCodeFor({ errors: 2, warnings: 0 }, true), 1)
+  assert.equal(exitCodeFor({ errors: 2, warnings: 0 }, false), 0)
 })

@@ -3,6 +3,10 @@
 //
 // See docs/superpowers/specs/2026-08-17-copy-voice-skill-design.md
 
+import { globSync, readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+
 import { RULES } from './copy-lint.config.mjs'
 
 const COMPILED = RULES.map((rule) => ({
@@ -151,4 +155,88 @@ export function findIgnoredLines(text) {
 export function lintText(text) {
   const ignored = findIgnoredLines(text)
   return matchText(stripComments(text)).filter((finding) => !ignored.has(finding.line))
+}
+
+const REPO_ROOT = resolve(fileURLToPath(import.meta.url), '..', '..')
+
+/**
+ * Visitor-facing copy only. Internal docs, code comments, and commit messages
+ * are deliberately out of scope — see the spec's Non-goals.
+ */
+export const SCOPE = [
+  'src/App.tsx',
+  'src/components/**/*.tsx',
+  'public/llms.txt',
+  'public/resume.json',
+  'index.html',
+]
+
+/**
+ * @param {string[]} patterns
+ * @returns {{ file: string, findings: ReturnType<typeof lintText> }[]}
+ */
+export function lintPaths(patterns) {
+  const files = new Set()
+  for (const pattern of patterns) {
+    for (const match of globSync(pattern, { cwd: REPO_ROOT })) files.add(match)
+  }
+  return [...files]
+    .sort()
+    .map((file) => ({
+      file,
+      findings: lintText(readFileSync(resolve(REPO_ROOT, file), 'utf8')),
+    }))
+    .filter((result) => result.findings.length > 0)
+}
+
+/**
+ * @param {string} file
+ * @param {ReturnType<typeof lintText>[number]} finding
+ */
+export function formatFinding(file, finding) {
+  const where = `${file}:${finding.line}:${finding.col}`
+  return `${where.padEnd(44)} ${finding.severity.padEnd(5)} ${finding.group.padEnd(13)} ${finding.text}`
+}
+
+/**
+ * Warn mode never fails. Fail mode fails only on `error` findings, so the
+ * context-dependent warn tier can never block a build on its own.
+ * @param {{ errors: number, warnings: number }} counts
+ * @param {boolean} failMode
+ * @returns {number}
+ */
+export function exitCodeFor(counts, failMode) {
+  if (!failMode) return 0
+  return counts.errors > 0 ? 1 : 0
+}
+
+/**
+ * @param {string[]} argv
+ * @returns {number} process exit code
+ */
+export function main(argv = []) {
+  const failMode = argv.includes('--fail')
+  const results = lintPaths(SCOPE)
+
+  let errors = 0
+  let warnings = 0
+  for (const { file, findings } of results) {
+    for (const finding of findings) {
+      console.log(formatFinding(file, finding))
+      if (finding.severity === 'error') errors += 1
+      else warnings += 1
+    }
+  }
+
+  const mode = failMode ? 'fail' : 'warn'
+  console.log(`\ncopy-lint (${mode} mode): ${errors} error, ${warnings} warn`)
+  if (!failMode && errors > 0) {
+    console.log('Warn mode, so this does not fail the build. See issue #91.')
+  }
+
+  return exitCodeFor({ errors, warnings }, failMode)
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  process.exitCode = main(process.argv.slice(2))
 }

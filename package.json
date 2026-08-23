@@ -12,6 +12,7 @@
     "typecheck": "tsc -b",
     "lint": "oxlint",
     "test": "node --test scripts/*.test.mjs",
+    "lint:copy": "node scripts/copy-lint.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
