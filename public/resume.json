@@ -152,7 +152,7 @@
   ],
   "skills": [
     {
-      "name": "Languages",
+      "name": "Languages & data",
       "keywords": [
         "TypeScript",
         "JavaScript",
@@ -160,7 +160,10 @@
         "Java",
         "Groovy",
         "SQL",
-        "HTML/CSS"
+        "HTML/CSS",
+        "Elasticsearch",
+        "ClickHouse",
+        "MySQL"
       ]
     },
     {
@@ -174,14 +177,6 @@
         "shadcn / Base UI",
         "AngularJS",
         "Playwright and Jest"
-      ]
-    },
-    {
-      "name": "Data",
-      "keywords": [
-        "Elasticsearch",
-        "ClickHouse",
-        "MySQL"
       ]
     },
     {
