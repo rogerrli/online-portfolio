@@ -74,16 +74,6 @@ const ARROW_EM = 0.857;
 // font's own metrics: ascender / (ascender - descender).
 const BASELINE_FRACTION = 718 / (718 + 207);
 
-// Skills groups name this many keywords before falling back to a count.
-const SKILLS_PREVIEW = 8;
-
-// Groups whose keyword list is deliberately longer than SKILLS_PREVIEW, and so
-// renders as a preview plus "and N more". Every other group has to fit, which
-// is what makes a keyword added past the cap fail the build instead of quietly
-// never being drawn. Renaming a group here throws too, on purpose: the rename
-// should be a decision about the summary, not a way to lose it.
-const SUMMARIZED_GROUPS = new Set(["APIs"]);
-
 // Baseline rhythm: top-of-line to top-of-line within a wrapped block.
 const LEADING = { body: 10.7, skills: 11.2 };
 
@@ -483,28 +473,47 @@ if (resume.education?.length || resume.certificates?.length) {
 // --- Skills -----------------------------------------------------------------
 
 /**
- * Names the best-known keywords in a group and counts the rest, so resume.json
- * can carry the whole list for anything reading it as data. The count rounds
- * down to a round number ("10+" for 13) so the claim survives the list growing.
+ * Renders every keyword a group holds, so resume.json stays the discrete list
+ * and nothing is dropped from the page.
+ *
+ * Vendors sharing an "(Ads)" suffix collapse into one parenthesised run. It is
+ * the only cluster that pays for itself: factoring out six repetitions of
+ * " (Ads)" saves about 99pt, where wrapping short names like Box and Dropbox in
+ * a "file storage (...)" label costs more than it saves. Deriving the cluster
+ * from the suffix rather than a hand-kept member list means a new ad platform
+ * added to resume.json joins it on its own.
  */
 function skillLine(group) {
-  const shown = group.keywords.slice(0, SKILLS_PREVIEW);
-  const dropped = group.keywords.slice(SKILLS_PREVIEW);
-  if (dropped.length === 0) return shown.join(", ");
-
-  if (!SUMMARIZED_GROUPS.has(group.name)) {
-    throw new Error(
-      `Skills group "${group.name}" has ${group.keywords.length} keywords but ` +
-        `only the first ${SKILLS_PREVIEW} are drawn, so ` +
-        `${dropped.map((k) => `"${k}"`).join(", ")} would never reach the ` +
-        "page. Fold entries together so the group fits, or add it to " +
-        "SUMMARIZED_GROUPS if it should render as a count.",
-    );
+  const ads = [];
+  const plain = [];
+  for (const keyword of group.keywords) {
+    const vendor = /^(.*) \(Ads\)$/.exec(keyword);
+    if (vendor) ads.push(vendor[1]);
+    else plain.push(keyword);
   }
+  // One lone "(Ads)" vendor reads better left where it was than parenthesised.
+  if (ads.length < 2) return group.keywords.join(", ");
+  return [...plain, `Ads APIs (${ads.join(", ")})`].join(", ");
+}
 
-  const count =
-    dropped.length >= 10 ? `${Math.floor(dropped.length / 10) * 10}+` : dropped.length;
-  return `${shown.join(", ")}, and ${count} more`;
+/**
+ * A bold label with a muted body that wraps beneath itself, continuation lines
+ * aligned to where the body starts rather than to the label. runs() cannot do
+ * this: it draws with lineBreak: false, which clips instead of wrapping.
+ */
+function labelledWrap(label, body, size) {
+  const labelWidth = pick("Helvetica-Bold", size).widthOfString(label);
+  const bodyX = LEFT + labelWidth;
+  const lines = wrapToLines(body, RIGHT - bodyX, "Helvetica", size);
+
+  pick("Helvetica-Bold", size)
+    .fillColor("black")
+    .text(label, LEFT, y, { lineBreak: false });
+  pick("Helvetica", size).fillColor(MUTED);
+  lines.forEach((text, i) => {
+    doc.text(text, bodyX, y + i * LEADING.skills, { lineBreak: false });
+  });
+  y += (lines.length - 1) * LEADING.skills;
 }
 
 if (resume.skills?.length) {
@@ -514,7 +523,7 @@ if (resume.skills?.length) {
 
   for (const [i, group] of resume.skills.entries()) {
     if (i > 0) y += LEADING.skills;
-    runs(`${group.name}: `, SIZE.skills, skillLine(group));
+    labelledWrap(`${group.name}: `, skillLine(group), SIZE.skills);
   }
 }
 
