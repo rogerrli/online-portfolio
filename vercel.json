@@ -4,6 +4,8 @@
     { "source": "/ataliena", "destination": "/ataliena/index.html" },
     { "source": "/ataliena/", "destination": "/ataliena/index.html" },
     { "source": "/ataliena/puzzle", "destination": "/ataliena/puzzle.html" },
-    { "source": "/ataliena/puzzle-alpha", "destination": "/ataliena/puzzle-alpha.html" }
+    { "source": "/ataliena/puzzle-alpha", "destination": "/ataliena/puzzle-alpha.html" },
+    { "source": "/luggage", "destination": "/luggage/index.html" },
+    { "source": "/luggage/", "destination": "/luggage/index.html" }
   ]
 }
