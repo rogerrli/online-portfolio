@@ -82,6 +82,13 @@ h1{
   text-transform:uppercase;
   color:var(--muted);
 }
+/* Sits outside the link on purpose, so it isn't read out as part of the
+   phone number's accessible name. */
+.note{
+  margin:.7rem .3rem 0;
+  font-size:.9375rem;
+  color:var(--muted);
+}
 .value{
   display:block;
   margin-top:.15rem;
@@ -106,6 +113,7 @@ h1{
     <span class="label">Call or text</span>
     <span class="value">+1 734-233-1177</span>
   </a>
+  <p class="note">A text or a voicemail is surest &mdash; I tend not to pick up numbers I don&rsquo;t know.</p>
 </main>
 </body>
 </html>
