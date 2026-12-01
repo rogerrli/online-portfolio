@@ -38,7 +38,7 @@ const PROJECTS: Project[] = [
     title: 'Before you sign: NYC building history',
     status: 'In progress',
     description:
-      "Apartment hunting here, I kept touring buildings I knew nothing about. A building's violation and complaint history is all public in NYC Open Data, just spread across datasets nobody reads for fun. So I'm building a site that takes an address and hands back the record: housing-code violations and tenant complaints by year, each one linked to the dataset it came from. It's one Go binary on AWS Lambda serving both the JSON API and the React app embedded in it. It's also deliberately a learning project — I write the Go myself and lean on Claude Code to review it and explain the idioms, rather than having it hand me a backend. Geocoding and the data clients work; the report endpoint and the real-data frontend are next. Happy to talk about it.",
+      "Apartment hunting here, I kept touring buildings I knew nothing about. A building's violation and complaint history is all public in NYC Open Data, just spread across datasets nobody reads for fun. So I'm building a site that takes an address and hands back the record: housing-code violations and tenant complaints by year, each one linked to the dataset it came from. It's one Go binary on AWS Lambda serving both the JSON API and the React app embedded in it. It's also deliberately a learning project — I write the Go myself and lean on Claude Code to review it and explain the idioms, rather than having it hand me a backend. Happy to talk about it.",
     tags: ['Go', 'AWS Lambda', 'React', 'NYC Open Data'],
   },
   {
