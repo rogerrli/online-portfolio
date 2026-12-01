@@ -18,6 +18,7 @@ const SKILL_GROUPS: SkillGroup[] = [
       'React',
       'Node.js',
       'Python / FastAPI',
+      'Go',
       'Tailwind',
       'shadcn / Base UI',
       'Elasticsearch',

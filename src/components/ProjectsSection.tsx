@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { ExternalLink } from '@/components/ExternalLink'
 import { Section } from '@/components/Section'
@@ -8,6 +9,8 @@ import { cn, LINK_CLASS } from '@/lib/utils'
 interface Project {
   title: string
   description: string
+  /** Set on unfinished work; shown as a pill in the header, e.g. "In progress". */
+  status?: string
   /** Short tech/skill tags shown as pills, e.g. ["TypeScript", "React"]. */
   tags?: string[]
   /** Optional links out to the live project, repo, or case study. */
@@ -30,6 +33,13 @@ const PROJECTS: Project[] = [
       "The old liroger.com was a generic template site that was a pain to keep current. I rebuilt it as a code-owned site (Vite, React, TypeScript, Tailwind, shadcn/Base UI) with content and design tracked as normal commits instead of a page builder. It was also built collaboratively with Claude Code: work planned as GitHub issues, implemented across git worktrees, shipped through PRs. That's what you're looking at right now.",
     tags: ['React', 'TypeScript', 'Tailwind CSS', 'Claude Code'],
     links: [{ href: 'https://github.com/rogerrli/online-portfolio', label: 'Source' }],
+  },
+  {
+    title: 'Before you sign: NYC building history',
+    status: 'In progress',
+    description:
+      "Apartment hunting here, I kept touring buildings I knew nothing about. A building's violation and complaint history is all public in NYC Open Data, just spread across datasets nobody reads for fun. So I'm building a site that takes an address and hands back the record: housing-code violations and tenant complaints by year, each one linked to the dataset it came from. It's one Go binary on AWS Lambda serving both the JSON API and the React app embedded in it. It's also deliberately a learning project — I write the Go myself and lean on Claude Code to review it and explain the idioms, rather than having it hand me a backend. Geocoding and the data clients work; the report endpoint and the real-data frontend are next. Happy to talk about it.",
+    tags: ['Go', 'AWS Lambda', 'React', 'NYC Open Data'],
   },
   {
     title: 'MTA train board',
@@ -80,9 +90,19 @@ export function ProjectsSection() {
             className="transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:ring-accent/40"
           >
             <CardHeader>
-              <h3 className="font-heading text-base leading-snug font-medium">
-                {project.title}
-              </h3>
+              <div className="flex items-start justify-between gap-3">
+                <h3 className="font-heading text-base leading-snug font-medium">
+                  {project.title}
+                </h3>
+                {project.status && (
+                  <Badge
+                    variant="outline"
+                    className="mt-0.5 shrink-0 border-accent/40 font-mono text-xs font-normal text-accent-text"
+                  >
+                    {project.status}
+                  </Badge>
+                )}
+              </div>
             </CardHeader>
             <CardContent>
               <p className="break-words text-muted-foreground">{project.description}</p>
