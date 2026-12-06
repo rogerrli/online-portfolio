@@ -1,9 +1,10 @@
-import { useEffect } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { ExternalLink } from '@/components/ExternalLink'
 import { Section } from '@/components/Section'
 import { TagList } from '@/components/TagList'
+import { useIsClamped } from '@/hooks/useIsClamped'
 import { cn, LINK_CLASS } from '@/lib/utils'
 
 interface Project {
@@ -71,6 +72,78 @@ const PROJECTS: Project[] = [
   },
 ]
 
+/**
+ * One project. Title and skill pills always render in full; the body copy is
+ * clamped behind a "Read more" toggle, because descriptions vary by ~3x in
+ * length and the longest was setting the height of its whole grid row — which
+ * left a short neighbor mostly empty, and on a phone ran past the viewport
+ * before the next project's title.
+ */
+function ProjectCard({ project }: { project: Project }) {
+  const [isExpanded, setIsExpanded] = useState(false)
+  // Only the cards whose copy actually overflows the clamp get a toggle.
+  const { ref, isClamped } = useIsClamped<HTMLParagraphElement>(!isExpanded)
+  const bodyId = useId()
+
+  return (
+    <Card className="transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:ring-accent/40">
+      <CardHeader>
+        <div className="flex items-start justify-between gap-3">
+          <h3 className="font-heading text-base leading-snug font-medium">{project.title}</h3>
+          {project.status && (
+            <Badge
+              variant="outline"
+              className="mt-0.5 shrink-0 border-accent/40 font-mono text-xs font-normal text-accent-text"
+            >
+              {project.status}
+            </Badge>
+          )}
+        </div>
+      </CardHeader>
+      <CardContent>
+        {/* Pills sit above the body: they're the fastest read of what a project
+            involved, so they must never be the part that gets collapsed. */}
+        <TagList tags={project.tags} className="mt-0" />
+        <p
+          ref={ref}
+          id={bodyId}
+          className={cn(
+            'break-words text-muted-foreground',
+            project.tags?.length && 'mt-3',
+            // Two clamps because the single-column phone layout wraps the same
+            // copy into ~1.4x the lines of a desktop column: both land around
+            // the point where only the genuinely long descriptions get cut.
+            !isExpanded && 'line-clamp-9 sm:line-clamp-7'
+          )}
+        >
+          {project.description}
+        </p>
+        {isClamped && (
+          <button
+            type="button"
+            aria-expanded={isExpanded}
+            aria-controls={bodyId}
+            onClick={() => setIsExpanded((wasExpanded) => !wasExpanded)}
+            className={cn('mt-2 text-sm', LINK_CLASS)}
+          >
+            {isExpanded ? 'Show less' : 'Read more'}
+            <span className="sr-only"> about {project.title}</span>
+          </button>
+        )}
+        {project.links && project.links.length > 0 && (
+          <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1">
+            {project.links.map((link) => (
+              <ExternalLink key={link.href} href={link.href} className={cn('text-sm', LINK_CLASS)}>
+                {link.label}
+              </ExternalLink>
+            ))}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
 export function ProjectsSection() {
   // Warm the MTA demo on load. It runs on Render's free plan, which spins the
   // service down when idle and cold-starts (~30–50s) on the next request; this
@@ -85,43 +158,7 @@ export function ProjectsSection() {
     <Section id="projects" title="Projects">
       <div className="grid gap-4 sm:grid-cols-2">
         {PROJECTS.map((project, i) => (
-          <Card
-            key={`${project.title}-${i}`}
-            className="transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:ring-accent/40"
-          >
-            <CardHeader>
-              <div className="flex items-start justify-between gap-3">
-                <h3 className="font-heading text-base leading-snug font-medium">
-                  {project.title}
-                </h3>
-                {project.status && (
-                  <Badge
-                    variant="outline"
-                    className="mt-0.5 shrink-0 border-accent/40 font-mono text-xs font-normal text-accent-text"
-                  >
-                    {project.status}
-                  </Badge>
-                )}
-              </div>
-            </CardHeader>
-            <CardContent>
-              <p className="break-words text-muted-foreground">{project.description}</p>
-              <TagList tags={project.tags} />
-              {project.links && project.links.length > 0 && (
-                <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1">
-                  {project.links.map((link) => (
-                    <ExternalLink
-                      key={link.href}
-                      href={link.href}
-                      className={cn('text-sm', LINK_CLASS)}
-                    >
-                      {link.label}
-                    </ExternalLink>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
+          <ProjectCard key={`${project.title}-${i}`} project={project} />
         ))}
       </div>
     </Section>
