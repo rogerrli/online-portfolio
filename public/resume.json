@@ -109,14 +109,16 @@
   ],
   "projects": [
     {
-      "name": "MTA Train Board",
+      "name": "stoopcheck.com",
+      "url": "https://stoopcheck.com",
       "keywords": [
-        "Python",
-        "FastAPI",
-        "GTFS-Realtime"
+        "Go",
+        "AWS Lambda",
+        "CloudFront",
+        "React"
       ],
       "highlights": [
-        "Built a wall-mounted touchscreen arrival board backed by a FastAPI service that polls the MTA\u2019s real-time feeds, showing only trains you can actually catch given walk time to each station and prioritizing the commute by time of day"
+        "Built and run a Go service on AWS Lambda and CloudFront that turns NYC Open Data and ACRIS records into a report on any building or apartment, developed with Claude Code writing, Codex reviewing, and mutation testing in CI"
       ]
     },
     {
@@ -183,7 +185,8 @@
     {
       "name": "AI tooling",
       "keywords": [
-        "Claude Code (parallel agents, custom skills, automated workflows)"
+        "Claude Code (parallel agents, custom skills, automated workflows)",
+        "Codex (code review)"
       ]
     },
     {

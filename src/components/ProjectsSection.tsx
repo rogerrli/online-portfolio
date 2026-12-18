@@ -46,7 +46,7 @@ const MOBILE_ORDER_CLASSES = [
 // The two desktop columns, left then right. Cards keep their natural height
 // instead of being stretched to match a neighbour, so the columns only look
 // even if their contents are balanced by hand: at ~450px wide these come out
-// 1074px and 1150px. "This site" and stoopcheck lead their columns; the rest
+// 868px and 844px. "This site" and stoopcheck lead their columns; the rest
 // are placed to even the two out. Adding a project or rewriting a description
 // changes the balance, so re-check it then — the shorter three cards are
 // interchangeable, which is the easiest lever.
@@ -87,8 +87,8 @@ const PROJECT_COLUMNS: Project[][] = [
       readingOrder: 2,
       title: 'stoopcheck: NYC building history',
       description:
-        "Finding an apartment in NYC is already hard enough, and although a building's violations and complaints are all public in NYC Open Data, they are spread across datasets nobody reads for fun. So I built stoopcheck. Type in an address and it hands back a report: housing code violations and tenant complaints by year, what violations are still open, and 311 calls, each linked to the dataset it came from. It's one Go binary on AWS Lambda behind CloudFront, serving the JSON API and the React app. I also had to build in a Cloudflare human check, rate limits and a budget kill switch just in case bots or too many users got ahold of it, as I do have a shoestring budget for this. It also started as my way to learn Go and why it's so commonly used. I use Claude Code to help implement while I manage higher level technical and product decisions.",
-      tags: ['Go', 'AWS Lambda', 'CloudFront', 'React', 'NYC Open Data', 'Claude Code'],
+        "A side project that taught me why people like to use Go, how to set up my own AWS, Grafana and Cloudflare, and how to get Claude and Codex to work as two peers on testing, implementation and code review, with mutation testing to check the tests actually catch bugs. The result is a tool for New Yawkers to understand a building they might be touring to live in, with information they won’t find on the listing: landlord violations, complaints, bedbugs, and of course, rats.",
+      tags: ['Go', 'AWS Lambda', 'Grafana', 'Cloudflare', 'NYC Open Data', 'Claude Code', 'Codex'],
       links: [{ href: 'https://stoopcheck.com', label: 'Live site' }],
     },
     {
