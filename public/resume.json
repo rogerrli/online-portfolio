@@ -122,14 +122,16 @@
       ]
     },
     {
-      "name": "MTA Train Board",
+      "name": "liroger.com",
       "keywords": [
-        "Python",
-        "FastAPI",
-        "GTFS-Realtime"
+        "React",
+        "TypeScript",
+        "Vite",
+        "Tailwind",
+        "shadcn"
       ],
       "highlights": [
-        "Built a wall-mounted touchscreen arrival board backed by a FastAPI service that polls the MTA\u2019s real-time feeds, showing only trains you can actually catch given walk time to each station and prioritizing the commute by time of day"
+        "Rebuilt my personal site as a code-owned app, developed with parallel Claude Code sessions on separate git worktrees, with work planned as GitHub issues and shipped through PRs"
       ]
     }
   ],
