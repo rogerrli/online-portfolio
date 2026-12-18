@@ -46,7 +46,7 @@ const MOBILE_ORDER_CLASSES = [
 // The two desktop columns, left then right. Cards keep their natural height
 // instead of being stretched to match a neighbour, so the columns only look
 // even if their contents are balanced by hand: at ~450px wide these come out
-// 888px and 1004px. "This site" and stoopcheck lead their columns; the rest
+// 868px and 844px. "This site" and stoopcheck lead their columns; the rest
 // are placed to even the two out. Adding a project or rewriting a description
 // changes the balance, so re-check it then — the shorter three cards are
 // interchangeable, which is the easiest lever.
@@ -75,11 +75,11 @@ const PROJECT_COLUMNS: Project[][] = [
       ],
     },
     {
-      readingOrder: 5,
-      title: 'VidMob: public API documentation',
+      readingOrder: 4,
+      title: 'VidMob: integration platform',
       description:
-        "VidMob's API documentation was internal-only and inconsistent, which slowed down both new integrations and partnership conversations. I overhauled the documentation strategy end to end and stood up a public-facing version, giving partners and prospects a self-serve technical reference instead of routing every question through an engineer.",
-      tags: ['API Design', 'Technical Writing', 'Postman'],
+        "Teams were losing time to manual, repetitive workflows connecting VidMob to the ad platforms and tools clients relied on. I architected and built roughly a dozen integrations (Groovy/Grails, OAuth1/OAuth2) across platforms like Facebook, Google, and Salesforce, replacing manual handoffs with automated syncs.",
+      tags: ['Groovy/Grails', 'OAuth1/OAuth2', 'REST APIs'],
     },
   ],
   [
@@ -87,16 +87,16 @@ const PROJECT_COLUMNS: Project[][] = [
       readingOrder: 2,
       title: 'stoopcheck: NYC building history',
       description:
-        "Finding an apartment in NYC is already hard enough, and although a building's violations and complaints are all public in NYC Open Data, they are spread across datasets nobody reads for fun. So I built stoopcheck. Type in an address or paste a StreetEasy link and it hands back a report for the building, or for just your apartment: violations and complaints by year, 311 calls and bedbug filings, who has owned it from ACRIS deeds, and what else that owner has registered with HPD. You can also compare buildings side by side or find the ones nearest you. It's one Go binary on AWS Lambda behind CloudFront, with a Cloudflare human check, rate limits and a budget kill switch, since I run it on a shoestring budget. It started as my way to learn Go. Now Claude Code writes the tests and code from my issues, Codex gives every PR a final review, and mutation testing in CI checks that the tests actually catch bugs, while I make the technical and product calls.",
-      tags: ['Go', 'AWS Lambda', 'CloudFront', 'React', 'NYC Open Data', 'Claude Code', 'Codex'],
+        "A side project that taught me why people like to use Go, how to set up my own AWS, Grafana and Cloudflare, and how to get Claude and Codex to work as two peers on testing, implementation and code review, with mutation testing to check the tests actually catch bugs. The result is a tool for New Yawkers to understand a building they might be touring to live in, with information they won’t find on the listing: landlord violations, complaints, bedbugs, and of course, rats.",
+      tags: ['Go', 'AWS Lambda', 'Grafana', 'Cloudflare', 'NYC Open Data', 'Claude Code', 'Codex'],
       links: [{ href: 'https://stoopcheck.com', label: 'Live site' }],
     },
     {
-      readingOrder: 4,
-      title: 'VidMob: integration platform',
+      readingOrder: 5,
+      title: 'VidMob: public API documentation',
       description:
-        "Teams were losing time to manual, repetitive workflows connecting VidMob to the ad platforms and tools clients relied on. I architected and built roughly a dozen integrations (Groovy/Grails, OAuth1/OAuth2) across platforms like Facebook, Google, and Salesforce, replacing manual handoffs with automated syncs.",
-      tags: ['Groovy/Grails', 'OAuth1/OAuth2', 'REST APIs'],
+        "VidMob's API documentation was internal-only and inconsistent, which slowed down both new integrations and partnership conversations. I overhauled the documentation strategy end to end and stood up a public-facing version, giving partners and prospects a self-serve technical reference instead of routing every question through an engineer.",
+      tags: ['API Design', 'Technical Writing', 'Postman'],
     },
     {
       readingOrder: 6,
